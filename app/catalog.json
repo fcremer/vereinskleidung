@@ -1,0 +1,219 @@
+[
+  {
+    "sku": "000005-0001",
+    "name": "PANAMA+",
+    "category": "Sweatjacke",
+    "color": "Marineblau",
+    "color_code": "08007",
+    "swatch": "#242b3a",
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "70 % Baumwolle, 30 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": true,
+    "image": "catalog/000005-0001.webp"
+  },
+  {
+    "sku": "S00542-0358",
+    "name": "PANAMA+ SUMMER",
+    "category": "Sweatjacke",
+    "color": "Rauchgrau",
+    "color_code": "13007",
+    "swatch": "#565154",
+    "sizes": [
+      "XXS",
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "80 % Baumwolle, 20 % Polyester",
+    "detail": "French Terry · 280 g/m²",
+    "new_member": false,
+    "image": "catalog/S00542-0358.webp"
+  },
+  {
+    "sku": "S00644-0544",
+    "name": "PONTIAC",
+    "category": "Kapuzenjacke",
+    "color": "Rauchgrau",
+    "color_code": "13007",
+    "swatch": "#565154",
+    "sizes": [
+      "XXS",
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "55 % Baumwolle, 45 % Polyester",
+    "detail": "Angeraut · 260 g/m²",
+    "new_member": false,
+    "image": "catalog/S00644-0544.webp"
+  },
+  {
+    "sku": "000017-0001",
+    "name": "NAZIONALE",
+    "category": "Sweatjacke",
+    "color": "Königsblau/Italien",
+    "color_code": "09008",
+    "swatch": "#17478d",
+    "sizes": [
+      "XXS",
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL"
+    ],
+    "material": "70 % Baumwolle, 30 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": false,
+    "image": "catalog/000017-0001.webp"
+  },
+  {
+    "sku": "000018-0001",
+    "name": "NAZIONALE LADY",
+    "category": "Sweatjacke · Damen",
+    "color": "Königsblau/Italien",
+    "color_code": "09008",
+    "swatch": "#17478d",
+    "sizes": [
+      "S",
+      "M",
+      "L"
+    ],
+    "material": "70 % Baumwolle, 30 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": false,
+    "image": "catalog/000018-0001.webp"
+  },
+  {
+    "sku": "000019-0001",
+    "name": "ATLANTA+",
+    "category": "Hoodie",
+    "color": "Rot",
+    "color_code": "03000",
+    "swatch": "#bf1532",
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "70 % Baumwolle, 30 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": false,
+    "image": "catalog/000019-0001.webp"
+  },
+  {
+    "sku": "000020-0001",
+    "name": "ATLANTA+ LADY",
+    "category": "Hoodie · Damen",
+    "color": "Rot",
+    "color_code": "03000",
+    "swatch": "#bf1532",
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "material": "70 % Baumwolle, 30 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": false,
+    "image": "catalog/000020-0001.webp"
+  },
+  {
+    "sku": "S00550-0027",
+    "name": "AMALFI",
+    "category": "Polo",
+    "color": "Weiß",
+    "color_code": "00000",
+    "swatch": "#f7f7f7",
+    "sizes": [
+      "XXS",
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "100 % Baumwolle",
+    "detail": "Jersey · 175 g/m²",
+    "new_member": false,
+    "image": "catalog/S00550-0027.webp"
+  },
+  {
+    "sku": "000076-0027",
+    "name": "CAMBRIDGE",
+    "category": "Polo",
+    "color": "Weiß/Marineblau",
+    "color_code": "00002",
+    "swatch": "#f7f7f7",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL"
+    ],
+    "material": "100 % Baumwolle",
+    "detail": "Jersey · 175 g/m²",
+    "new_member": false,
+    "image": "catalog/000076-0027.webp"
+  },
+  {
+    "sku": "000016-P093",
+    "name": "JUNIOR+ MELANGE",
+    "category": "Sweatjacke · Kinder",
+    "color": "Grau meliert/Marineblau",
+    "color_code": "13012",
+    "swatch": "#b9b9ba",
+    "sizes": [
+      "5/6",
+      "7/8",
+      "9/10",
+      "11/12"
+    ],
+    "material": "60 % Baumwolle, 40 % Polyester",
+    "detail": "Angeraut · 300 g/m²",
+    "new_member": false,
+    "image": "catalog/000016-P093.webp"
+  }
+]
