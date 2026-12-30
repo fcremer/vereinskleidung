@@ -22,8 +22,8 @@ def make_order(c, lines, mode="self", buyer="Demo Käufer", csrf=True):
     }, follow_redirects=True)
 
 
-def line(sku="000005-0001", size="M", qty=1):
-    return {"sku": sku, "size": size, "qty": qty}
+def line(sku="000005-0001", size="M", qty=1, payment="self"):
+    return {"sku": sku, "size": size, "qty": qty, "payment": payment}
 
 
 def orders(test_app):
@@ -55,8 +55,8 @@ def test_self_order_multiple_variants_and_overview(test_app):
     assert b"Danke" in response.data
     assert "Cookie" in response.vary
     stored = orders(test_app)["Selbstzahler"]
-    assert stored["PANAMA+ (000005-0001)"]["M"]["Marineblau (08007)"]["Demo Käufer"] == 2
-    assert stored["PANAMA+ (000005-0001)"]["XL"]["Marineblau (08007)"]["Demo Käufer"] == 1
+    assert stored["PANAMA+ (000005-0001)"]["M"]["Rauchgrau (13007)"]["Demo Käufer"] == 2
+    assert stored["PANAMA+ (000005-0001)"]["XL"]["Rauchgrau (13007)"]["Demo Käufer"] == 1
     assert stored["AMALFI (S00550-0027)"]["S"]["Weiß (00000)"]["Demo Käufer"] == 3
     overview = c.get("/uebersicht")
     assert b"PANAMA+" in overview.data
@@ -65,16 +65,16 @@ def test_self_order_multiple_variants_and_overview(test_app):
 
 
 def test_new_member_one_jacket_only(test_app):
-    response = make_order(client(test_app), [line(size="5XL")], mode="club")
+    response = make_order(client(test_app), [line(size="5XL", payment="club")], mode="club")
     assert response.status_code == 200
     assert b"Danke" in response.data
-    assert orders(test_app)["Vereinskosten"]["PANAMA+ (000005-0001)"]["5XL"]["Marineblau (08007)"]["Demo Käufer"] == 1
+    assert orders(test_app)["Vereinskosten"]["PANAMA+ (000005-0001)"]["5XL"]["Rauchgrau (13007)"]["Demo Käufer"] == 1
 
 
 @pytest.mark.parametrize("lines,mode", [
-    ([line(qty=2)], "club"),
-    ([line(), line(size="S")], "club"),
-    ([line("S00550-0027", "M")], "club"),
+    ([line(qty=2, payment="club")], "club"),
+    ([line(payment="club"), line(size="S", payment="club")], "club"),
+    ([line("S00550-0027", "M", payment="club")], "club"),
     ([line("unknown")], "self"),
     ([line("000018-0001", "5XL")], "self"),
     ([line("000016-P093", "M")], "self"),
@@ -87,7 +87,9 @@ def test_new_member_one_jacket_only(test_app):
     ([], "self"),
     ([line()], "bogus"),
     ([dict(line(), color="arbitrary")], "self"),
-    ([dict(line(), payment="club")], "self"),
+    ([dict(line(), payment="unknown")], "self"),
+    ([line(payment="club"), line(size="S", payment="club"), line("S00550-0027")], "self"),
+    ([{"sku":"000005-0001","size":"M","qty":1}], "self"),
 ])
 def test_invalid_checkout_writes_nothing(test_app, lines, mode):
     assert make_order(client(test_app), lines, mode=mode).status_code == 400
@@ -113,7 +115,7 @@ def test_historical_orders_preserved_and_quantities_aggregated(test_app):
         assert make_order(c, [line(qty=2), line(qty=1)]).status_code == 200
     stored = orders(test_app)["Selbstzahler"]
     assert stored["Altes Poloshirt"] == history["Selbstzahler"]["Altes Poloshirt"]
-    assert stored["PANAMA+ (000005-0001)"]["M"]["Marineblau (08007)"]["Demo Käufer"] == 6
+    assert stored["PANAMA+ (000005-0001)"]["M"]["Rauchgrau (13007)"]["Demo Käufer"] == 6
 
 
 def test_child_size_valid(test_app):
@@ -139,5 +141,43 @@ def test_concurrent_orders_do_not_overwrite_each_other(test_app):
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         assert list(pool.map(place_order, range(12))) == [200] * 12
-    buyers = orders(test_app)["Selbstzahler"]["PANAMA+ (000005-0001)"]["M"]["Marineblau (08007)"]
+    buyers = orders(test_app)["Selbstzahler"]["PANAMA+ (000005-0001)"]["M"]["Rauchgrau (13007)"]
     assert buyers == {f"Demo {number}": 1 for number in range(12)}
+
+
+
+def test_mixed_checkout_keeps_payment_types_and_notifies_once(test_app, monkeypatch):
+    from app import app as app_module
+    mail = []
+    push = []
+    monkeypatch.setattr(app_module, "send_mail", lambda *args: mail.append(args))
+    monkeypatch.setattr(app_module, "send_pushover", lambda *args: push.append(args))
+    # Same SKU and size can be paid by the member and the club independently.
+    c = client(test_app)
+    response = make_order(c, [line(payment="club"), line(qty=2), line("S00550-0027", "L")], mode="club")
+    assert response.status_code == 200 and b"Danke" in response.data
+    stored = orders(test_app)
+    assert stored["Vereinskosten"]["PANAMA+ (000005-0001)"]["M"]["Rauchgrau (13007)"]["Demo Käufer"] == 1
+    assert stored["Selbstzahler"]["PANAMA+ (000005-0001)"]["M"]["Rauchgrau (13007)"]["Demo Käufer"] == 2
+    assert stored["Selbstzahler"]["AMALFI (S00550-0027)"]["L"]["Weiß (00000)"]["Demo Käufer"] == 1
+    assert len(mail) == len(push) == 1
+    article_payments = [a["payment"] for a in yaml.safe_load(mail[0][1])["articles"]]
+    assert article_payments == ["club", "self", "self"]
+
+
+def test_existing_navy_order_not_rewritten(test_app):
+    old = {"Vereinskosten": {"PANAMA+ (000005-0001)": {"M": {"Marineblau (08007)": {"Historisch": 1}}}}}
+    (test_app.orders_dir / "pending.yml").write_text(yaml.safe_dump(old))
+    assert make_order(client(test_app), [line(payment="club")], mode="self").status_code == 200
+    sizes = orders(test_app)["Vereinskosten"]["PANAMA+ (000005-0001)"]["M"]
+    assert sizes["Marineblau (08007)"] == {"Historisch": 1}
+    assert sizes["Rauchgrau (13007)"] == {"Demo Käufer": 1}
+
+
+def test_mixed_cart_stays_complete_on_captcha_error(test_app, monkeypatch):
+    monkeypatch.setattr("app.app.recaptcha_ok", lambda *_args: False)
+    response = make_order(client(test_app), [line(payment="club"), line("S00550-0027")], mode="self")
+    assert response.status_code == 400
+    assert b'"payment": "club"' in response.data
+    assert b'"payment": "self"' in response.data
+    assert orders(test_app) == {}

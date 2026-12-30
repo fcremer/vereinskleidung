@@ -3,9 +3,9 @@
     "sku": "000005-0001",
     "name": "PANAMA+",
     "category": "Sweatjacke",
-    "color": "Marineblau",
-    "color_code": "08007",
-    "swatch": "#242b3a",
+    "color": "Rauchgrau",
+    "color_code": "13007",
+    "swatch": "#575354",
     "sizes": [
       "XS",
       "S",
@@ -20,7 +20,7 @@
     "material": "70 % Baumwolle, 30 % Polyester",
     "detail": "Angeraut · 300 g/m²",
     "new_member": true,
-    "image": "catalog/000005-0001.webp"
+    "image": "catalog/000005-0001-13007.webp"
   },
   {
     "sku": "S00542-0358",

@@ -5,11 +5,14 @@
   const carts = {self: [], club: []};
   let mode = data.mode === "club" ? "club" : "self";
   let filter = "all";
-  carts[mode] = data.cart.filter(line => items[line.sku]);
+  for (const line of data.cart) {
+    if (items[line.sku] && (line.payment === "self" || line.payment === "club")) carts[line.payment].push(line);
+  }
   const $ = id => document.getElementById(id);
   const cards = [...document.querySelectorAll(".product-card")];
   const filterButtons = [...document.querySelectorAll(".filter")];
-  const total = () => carts[mode].reduce((sum, item) => sum + item.qty, 0);
+  const combined = () => [...carts.club, ...carts.self];
+  const total = () => combined().reduce((sum, item) => sum + item.qty, 0);
   const element = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -37,17 +40,23 @@
     $("product-count").textContent = count + " Artikel";
     $("products-heading").textContent = mode === "club" ? "Deine Willkommensjacke" : "Entdecke die Kollektion";
     $("mode-note").textContent = mode === "club" ?
-      "Für berechtigte Neumitglieder: eine PANAMA+ in Marineblau. Der Verein prüft die Berechtigung." :
+      "Für berechtigte Neumitglieder: eine PANAMA+ in Rauchgrau. Der Verein prüft die Berechtigung." :
       "Preise werden im Rahmen der Sammelbestellung bekanntgegeben. Die Abbildungen zeigen die ausgewählten Katalogfarben.";
   }
   function renderCart() {
     $("cart-items").replaceChildren();
     $("cart-error").textContent = "";
-    $("cart-mode").textContent = mode === "club" ? "Neumitglieder-Bestellung · Vereinskosten" : "Selbstzahler-Bestellung";
-    if (!carts[mode].length) {
+    $("cart-mode").textContent = "Beide Bestellarten in einem Warenkorb.";
+    if (!combined().length) {
       $("cart-items").append(element("p", "Dein Warenkorb ist noch leer. Wähle einen Artikel aus der Kollektion.", "empty-cart"));
     }
-    carts[mode].forEach((line, index) => {
+    for (const payment of ["club", "self"]) {
+      if (!carts[payment].length) continue;
+      const section = element("section", undefined, "cart-group");
+      section.dataset.payment = payment;
+      section.append(element("h3", payment === "club" ? "Vereinskosten · Neumitglied" : "Selbstzahler", "cart-group-title"));
+      $("cart-items").append(section);
+      carts[payment].forEach((line, index) => {
       const product = items[line.sku];
       const row = element("div", undefined, "cart-row");
       const image = element("img");
@@ -56,13 +65,13 @@
       const info = element("div", undefined, "cart-info");
       info.append(element("strong", product.name), element("small", product.color + " · " + line.size));
       const controls = element("div", undefined, "cart-controls");
-      if (mode === "self") {
+      if (payment === "self") {
         const minus = element("button", "−", "stepper");
         minus.type = "button";
         minus.setAttribute("aria-label", "Menge " + product.name + " reduzieren");
         minus.onclick = () => {
           if (line.qty > 1) line.qty--;
-          else carts[mode].splice(index, 1);
+          else carts[payment].splice(index, 1);
           renderCart();
         };
         const plus = element("button", "+", "stepper");
@@ -74,22 +83,21 @@
       } else controls.append(element("span", "1 Stück"));
       const remove = element("button", "Entfernen", "remove");
       remove.type = "button";
-      remove.setAttribute("aria-label", product.name + " entfernen");
-      remove.onclick = () => { carts[mode].splice(index, 1); renderCart(); };
+      remove.setAttribute("aria-label", product.name + " entfernen (" + (payment === "club" ? "Vereinskosten" : "Selbstzahler") + ")");
+      remove.onclick = () => { carts[payment].splice(index, 1); renderCart(); };
       controls.append(remove);
       info.append(controls);
       row.append(image, info);
-      $("cart-items").append(row);
-    });
+      section.append(row);
+      });
+    }
     const quantity = total();
     $("header-count").textContent = quantity;
     $("cart-count").textContent = quantity;
     $("cart-total").textContent = quantity + (quantity === 1 ? " Teil" : " Teile");
-    $("cart-input").value = JSON.stringify(carts[mode]);
+    $("cart-input").value = JSON.stringify(combined());
     $("order-type").value = mode;
-    $("checkout-note").textContent = mode === "club" ?
-      "Die einzige Neumitglieder-Jacke wird auf Vereinskosten bestellt. Keine Online-Zahlung." :
-      "Du trägst die Kosten selbst. Die Preise und Zahlungsinformationen folgen über den Verein.";
+    $("checkout-note").textContent = "Alle Artikel werden gemeinsam übermittelt und nach Zahlart getrennt gespeichert. Keine Online-Zahlung.";
     $("submit-order").disabled = quantity === 0;
   }
   document.querySelectorAll('input[name="type-switch"]').forEach(radio =>
@@ -113,12 +121,13 @@
       if (!Number.isInteger(qty) || qty < 1 || qty > data.maxQuantity) { error.textContent = "Bitte gültige Menge wählen."; return; }
       if (mode === "club") {
         if (!product.new_member) return;
-        carts.club = [{sku: product.sku, size, qty: 1}];
+        if (!carts.club.length && total() >= data.maxQuantity) { error.textContent = "Maximal 50 Teile pro Bestellung."; return; }
+        carts.club = [{sku: product.sku, size, qty: 1, payment: "club"}];
       } else {
         if (total() + qty > data.maxQuantity) { error.textContent = "Maximal 50 Teile pro Bestellung."; return; }
         const existing = carts.self.find(line => line.sku === product.sku && line.size === size);
         if (existing) existing.qty += qty;
-        else carts.self.push({sku: product.sku, size, qty});
+        else carts.self.push({sku: product.sku, size, qty, payment: "self"});
       }
       error.textContent = "Hinzugefügt ✓";
       renderCart();

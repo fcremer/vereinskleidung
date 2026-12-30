@@ -102,3 +102,6 @@ th {background:#f6f7f8;font-size:.75rem;color:var(--muted);white-space:nowrap}
   .product-grid[data-mode="club"] {grid-template-columns:1fr}
   .product-grid[data-mode="club"] .product-image {aspect-ratio:1.55}
 }
+
+.cart-group-title {font-size:.77rem;letter-spacing:.04em;color:var(--muted);font-weight:750;margin:15px 0 5px}
+.cart-group + .cart-group {margin-top:14px}

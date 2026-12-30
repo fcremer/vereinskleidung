@@ -221,23 +221,30 @@ def validate_cart(raw: str, mode: str, catalog: list[dict[str, Any]]) -> list[di
     if not isinstance(submitted, list) or not submitted or len(submitted) > MAX_CART_LINES:
         raise ValueError("Bitte mindestens einen Artikel auswählen.")
     by_sku = {p["sku"]: p for p in catalog}
-    articles: dict[tuple[str, str], dict[str, Any]] = {}
+    articles: dict[tuple[str, str, str], dict[str, Any]] = {}
     total = 0
+    club_total = 0
     for line in submitted:
-        if not isinstance(line, dict) or set(line) != {"sku", "size", "qty"}:
-            raise ValueError("Ungültige Artikelangaben.")
-        sku, size, qty = line["sku"], line["size"], line["qty"]
+        if not isinstance(line, dict) or set(line) != {"sku", "size", "qty", "payment"}:
+            raise ValueError("Bitte den aktualisierten Warenkorb neu zusammenstellen.")
+        sku, size, qty, payment = line["sku"], line["size"], line["qty"], line["payment"]
         if not isinstance(sku, str) or not isinstance(size, str) or type(qty) is not int:
             raise ValueError("Ungültige Artikelangaben.")
+        if payment not in ("self", "club"):
+            raise ValueError("Ungültige Zahlart.")
         product = by_sku.get(sku)
         if not product or size not in product["sizes"] or not 1 <= qty <= MAX_QUANTITY:
             raise ValueError("Bitte Artikel, Größe und Menge prüfen.")
-        if mode == "club" and (sku != NEW_MEMBER_SKU or not product["new_member"]):
+        if payment == "club" and (sku != NEW_MEMBER_SKU or not product["new_member"]):
             raise ValueError("Für Neumitglieder ist ausschließlich die PANAMA+ vorgesehen.")
         total += qty
+        if payment == "club":
+            club_total += qty
+            if club_total > 1:
+                raise ValueError("Neumitglieder können maximal eine PANAMA+ auf Vereinskosten bestellen.")
         if total > MAX_QUANTITY:
             raise ValueError("Je Bestellung sind maximal 50 Teile möglich.")
-        key = (sku, size)
+        key = (payment, sku, size)
         if key not in articles:
             articles[key] = {
                 "sku": sku,
@@ -245,11 +252,9 @@ def validate_cart(raw: str, mode: str, catalog: list[dict[str, Any]]) -> list[di
                 "qty": 0,
                 "color": f'{product["color"]} ({product["color_code"]})',
                 "size": size,
-                "payment": mode,
+                "payment": payment,
             }
         articles[key]["qty"] += qty
-    if mode == "club" and (total != 1 or len(articles) != 1):
-        raise ValueError("Neumitglieder können genau eine PANAMA+ bestellen.")
     return list(articles.values())
 
 
@@ -293,7 +298,7 @@ def index():
         articles = validate_cart(request.form.get("cart", ""), mode, catalog)
     except ValueError as exc:
         return render_shop(catalog, cfg, error=str(exc), status=400, mode=mode if mode == "club" else "self")
-    cart = [{k: line[k] for k in ("sku", "size", "qty")} for line in articles]
+    cart = [{k: line[k] for k in ("sku", "size", "qty", "payment")} for line in articles]
     if not buyer or len(buyer) > 100 or any(ord(char) < 32 for char in buyer):
         return render_shop(catalog, cfg, error="Bitte einen gültigen Namen eingeben.", status=400,
                            mode=mode, cart=cart)

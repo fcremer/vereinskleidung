@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <title>Aixtraball · Vereinskleidung</title>
-  <link href="{{ url_for('static', filename='styles.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='styles.css', v='mixed-20261230') }}" rel="stylesheet">
   {% if captcha_on %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
-  <script src="{{ url_for('static', filename='shop.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='shop.js', v='mixed-20261230') }}" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -26,14 +26,14 @@
   {% endwith %}
   {% if error %}<div role="alert" class="notice notice-danger">{{ error }}</div>{% endif %}
   <fieldset class="mode-select">
-    <legend>1 · Bestellart wählen</legend>
+    <legend>1 · Einkaufsbereich wählen</legend>
     <label class="mode-card">
       <input type="radio" name="type-switch" value="self" {% if initial_mode == 'self' %}checked{% endif %}>
-      <span class="mode-content"><strong>Selbstzahler</strong><small>Alle Artikel aus dem Sortiment. Du trägst die Kosten selbst.</small></span>
+      <span class="mode-content"><strong>Selbstzahler</strong><small>Artikel aus dem Sortiment auf eigene Kosten hinzufügen.</small></span>
     </label>
     <label class="mode-card">
       <input type="radio" name="type-switch" value="club" {% if initial_mode == 'club' %}checked{% endif %}>
-      <span class="mode-content"><strong>Neumitglied</strong><small>Eine PANAMA+ Jacke auf Vereinskosten.</small></span>
+      <span class="mode-content"><strong>Neumitglied</strong><small>Eine PANAMA+ Jacke auf Vereinskosten hinzufügen.</small></span>
     </label>
   </fieldset>
   <div class="shop-layout">
@@ -72,7 +72,7 @@
     <aside class="checkout" id="warenkorb">
       <p class="eyebrow">3 · ABSCHLUSS</p>
       <div class="cart-title"><h2>Warenkorb</h2><span class="count" id="cart-count">0</span></div>
-      <p class="cart-mode" id="cart-mode"></p>
+      <p class="cart-mode" id="cart-mode">Selbstzahler und Vereinskosten gemeinsam bestellen.</p>
       <div id="cart-items" aria-live="polite"></div>
       <p id="cart-error" class="card-error" role="status"></p>
       <div class="cart-total"><span>Gesamt</span><strong id="cart-total">0 Teile</strong></div>
@@ -82,7 +82,7 @@
         <input type="hidden" name="order_type" id="order-type" value="{{ initial_mode }}">
         <label for="buyer">Vor- und Nachname</label>
         <input name="name" id="buyer" maxlength="100" value="{{ initial_buyer }}" autocomplete="name" placeholder="Dein Name" required>
-        <p class="checkout-note" id="checkout-note">Deine Bestellung wird für den Verein gesammelt. Es findet keine Online-Zahlung statt.</p>
+        <p class="checkout-note" id="checkout-note">Alle Artikel werden gemeinsam übermittelt und nach Zahlart getrennt gespeichert. Keine Online-Zahlung.</p>
         {% if captcha_on %}<div class="captcha-wrap"><div class="g-recaptcha" data-sitekey="{{ site_key }}"></div></div>{% endif %}
         <button class="primary order" id="submit-order" type="submit" disabled>Bestellung übermitteln</button>
         <noscript><p class="notice notice-danger">Bitte JavaScript aktivieren, um den Warenkorb zu verwenden.</p></noscript>
