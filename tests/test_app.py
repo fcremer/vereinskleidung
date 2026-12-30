@@ -75,3 +75,42 @@ def test_overview_contains_order(test_app):
     assert b"L" in resp.data
     assert b"rot" in resp.data
     assert b"Lisa K"[:8] in resp.data  # Namensanfang reicht
+
+
+def test_custom_order_and_session_response(test_app):
+    client = _client(test_app)
+    response = client.post(
+        "/",
+        data={
+            "name": "Demo Käufer",
+            "c_item_0": "Trainingsjacke",
+            "c_qty_0": "2",
+            "c_size_0": "XL",
+            "c_color_0": "schwarz",
+            "c_pay_0": "self",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"Danke" in response.data
+    assert "Cookie" in response.vary
+    data = yaml.safe_load((test_app.orders_dir / "pending.yml").read_text())
+    assert data["Selbstzahler"]["Trainingsjacke"]["XL"]["schwarz"]["Demo Käufer"] == 2
+    overview = client.get("/uebersicht")
+    assert overview.status_code == 200
+    assert b"Trainingsjacke" in overview.data
+
+
+def test_existing_order_quantities_are_preserved(test_app):
+    client = _client(test_app)
+    order = {
+        "name": "Demo Käufer",
+        "qty_Poloshirt": "2",
+        "size_Poloshirt": "M",
+        "color_Poloshirt": "weiß",
+        "pay_Poloshirt": "self",
+    }
+    for _ in range(2):
+        assert client.post("/", data=order).status_code == 302
+    data = yaml.safe_load((test_app.orders_dir / "pending.yml").read_text())
+    assert data["Selbstzahler"]["Poloshirt"]["M"]["weiß"]["Demo Käufer"] == 4
