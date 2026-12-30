@@ -19,7 +19,7 @@
 <main class="shell">
   <section class="hero">
     <div><p class="eyebrow">AIXTRABALL E. V. / TEAMWEAR</p><h1>Vereinskleidung.</h1><p>Unser Verein. Unser Look. Wähle deine Artikel, Größe und Menge und gib deine Bestellung für die nächste Sammelbestellung auf.</p></div>
-    <div class="hero-mark" aria-hidden="true">A<span>✦</span></div>
+    <img class="hero-mark" src="{{ url_for('static', filename='aixtraball-x.png') }}" width="188" height="180" alt="" aria-hidden="true">
   </section>
   {% with msgs = get_flashed_messages(with_categories=true) %}
   {% for cat,msg in msgs %}<div class="notice notice-{{ cat }}" role="status">{{ msg }}</div>{% endfor %}
