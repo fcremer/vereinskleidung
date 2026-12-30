@@ -38,17 +38,17 @@
     }
     $("filters").hidden = mode === "club";
     $("product-count").textContent = count + " Artikel";
-    $("products-heading").textContent = mode === "club" ? "Deine Willkommensjacke" : "Entdecke die Kollektion";
+    $("products-heading").textContent = mode === "club" ? "Jacke für Neumitglieder" : "Artikel auswählen";
     $("mode-note").textContent = mode === "club" ?
-      "Für berechtigte Neumitglieder: eine PANAMA+ in Rauchgrau. Der Verein prüft die Berechtigung." :
-      "Preise werden im Rahmen der Sammelbestellung bekanntgegeben. Die Abbildungen zeigen die ausgewählten Katalogfarben.";
+      "Eine PANAMA+ in Rauchgrau auf Vereinskosten. Die Berechtigung prüft der Verein." :
+      "Preise werden separat mitgeteilt. Nur die angezeigten Farben sind bestellbar.";
   }
   function renderCart() {
     $("cart-items").replaceChildren();
     $("cart-error").textContent = "";
-    $("cart-mode").textContent = "Beide Bestellarten in einem Warenkorb.";
+    $("cart-mode").textContent = "Selbstzahler und Vereinskosten";
     if (!combined().length) {
-      $("cart-items").append(element("p", "Dein Warenkorb ist noch leer. Wähle einen Artikel aus der Kollektion.", "empty-cart"));
+      $("cart-items").append(element("p", "Noch keine Artikel im Warenkorb.", "empty-cart"));
     }
     for (const payment of ["club", "self"]) {
       if (!carts[payment].length) continue;
@@ -134,7 +134,7 @@
     });
   });
   $("order-form").addEventListener("submit", event => {
-    if (!total()) { event.preventDefault(); $("cart-error").textContent = "Dein Warenkorb ist leer."; return; }
+    if (!total()) { event.preventDefault(); $("cart-error").textContent = "Der Warenkorb ist leer."; return; }
     $("submit-order").disabled = true;
     $("submit-order").textContent = "Wird übermittelt …";
   });

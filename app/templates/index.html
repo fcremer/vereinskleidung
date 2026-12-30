@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <title>Aixtraball · Vereinskleidung</title>
-  <link href="{{ url_for('static', filename='styles.css', v='mixed-20261230') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='styles.css', v='20261230-2') }}" rel="stylesheet">
   {% if captcha_on %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
-  <script src="{{ url_for('static', filename='shop.js', v='mixed-20261230') }}" defer></script>
+  <script src="{{ url_for('static', filename='shop.js', v='20261230-2') }}" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -18,7 +18,7 @@
 </header>
 <main class="shell">
   <section class="hero">
-    <div><p class="eyebrow">AIXTRABALL E. V. / TEAMWEAR</p><h1>Vereinskleidung.</h1><p>Unser Verein. Unser Look. Wähle deine Artikel, Größe und Menge und gib deine Bestellung für die nächste Sammelbestellung auf.</p></div>
+    <div><p class="eyebrow">AIXTRABALL E. V. · SAMMELBESTELLUNG</p><h1>Vereinskleidung</h1></div>
     <img class="hero-mark" src="{{ url_for('static', filename='aixtraball-x.png') }}" width="188" height="180" alt="" aria-hidden="true">
   </section>
   {% with msgs = get_flashed_messages(with_categories=true) %}
@@ -29,17 +29,17 @@
     <legend>1 · Einkaufsbereich wählen</legend>
     <label class="mode-card">
       <input type="radio" name="type-switch" value="self" {% if initial_mode == 'self' %}checked{% endif %}>
-      <span class="mode-content"><strong>Selbstzahler</strong><small>Artikel aus dem Sortiment auf eigene Kosten hinzufügen.</small></span>
+      <span class="mode-content"><strong>Selbstzahler</strong><small>Artikel auf eigene Kosten.</small></span>
     </label>
     <label class="mode-card">
       <input type="radio" name="type-switch" value="club" {% if initial_mode == 'club' %}checked{% endif %}>
-      <span class="mode-content"><strong>Neumitglied</strong><small>Eine PANAMA+ Jacke auf Vereinskosten hinzufügen.</small></span>
+      <span class="mode-content"><strong>Neumitglied</strong><small>Eine PANAMA+ auf Vereinskosten.</small></span>
     </label>
   </fieldset>
   <div class="shop-layout">
     <section class="products" aria-labelledby="products-heading">
-      <div class="section-head"><div><p class="eyebrow">2 · SORTIMENT</p><h2 id="products-heading">Entdecke die Kollektion</h2></div><span class="subtle" id="product-count">{{ products|length }} Artikel</span></div>
-      <p class="subtle" id="mode-note">Preise werden im Rahmen der Sammelbestellung bekanntgegeben. Die Abbildungen zeigen die ausgewählten Katalogfarben.</p>
+      <div class="section-head"><div><p class="eyebrow">2 · SORTIMENT</p><h2 id="products-heading">Artikel auswählen</h2></div><span class="subtle" id="product-count">{{ products|length }} Artikel</span></div>
+      <p class="subtle" id="mode-note">Preise werden separat mitgeteilt. Nur die angezeigten Farben sind bestellbar.</p>
       <div class="filters" id="filters" aria-label="Artikel filtern">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">Alle</button>
         <button type="button" class="filter" data-filter="Sweatjacke" aria-pressed="false">Jacken</button>
@@ -89,7 +89,7 @@
       </form>
     </aside>
   </div>
-  <footer><span>Aixtraball e. V.</span><span>Vereinskollektion · Sammelbestellung</span></footer>
+  <footer><span>Aixtraball e. V.</span><span>Sammelbestellung</span></footer>
 </main>
 <script type="application/json" id="shop-data">{{ {"products": products, "newMemberSku": new_member_sku, "mode": initial_mode, "cart": initial_cart, "maxQuantity": max_quantity}|tojson }}</script>
 </body>
