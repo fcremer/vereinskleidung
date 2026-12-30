@@ -9,8 +9,14 @@ Flask-App für Vereins­kleidung – PEP 8-konform (flake8 OK)
 from __future__ import annotations
 
 import datetime
+import fcntl
+import hmac
+import json
+import secrets
 import os
 import ssl
+import stat
+import tempfile
 import uuid
 from email.message import EmailMessage
 from pathlib import Path
@@ -19,7 +25,7 @@ from typing import Any
 import requests
 import smtplib
 import yaml
-from flask import Flask, flash, redirect, render_template, request
+from flask import Flask, flash, make_response, redirect, render_template, request, session
 
 # ---------------------------------------------------------------------------#
 #  Pfade & Konstanten                                                        #
@@ -30,13 +36,15 @@ CONFIG_DIR = ROOT_DIR / "config"
 ORDERS_DIR = ROOT_DIR / "orders"
 
 CONFIG_FILE = CONFIG_DIR / "config.yml"
-ITEMS_FILE = CONFIG_DIR / "items.yml"
-
-SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL"]
+CATALOG_FILE = BASE_DIR / "catalog.json"
+NEW_MEMBER_SKU = "000005-0001"
+MAX_CART_LINES = 40
+MAX_QUANTITY = 50
 PAY_OPTS = {"self": "Selbstzahler", "club": "Vereinskosten"}
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET", os.urandom(24))
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 
 # ---------------------------------------------------------------------------#
@@ -50,8 +58,20 @@ def load_yaml(path: Path) -> Any:
 
 
 def save_yaml(path: Path, data: Any) -> None:
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(yaml.safe_dump(data, allow_unicode=True))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Write on the same filesystem and replace atomically, never truncate pending.yml.
+    fd, temporary = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            if path.exists():
+                os.fchmod(handle.fileno(), stat.S_IMODE(path.stat().st_mode))
+            yaml.safe_dump(data, handle, allow_unicode=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 # ---------------------------------------------------------------------------#
@@ -59,25 +79,21 @@ def save_yaml(path: Path, data: Any) -> None:
 # ---------------------------------------------------------------------------#
 def aggregate_order(order: dict[str, Any], filename: str = "pending.yml") -> None:
     file_path = ORDERS_DIR / filename
-    root: dict[str, Any] = load_yaml(file_path)
-
-    for art in order["articles"]:
-        payment = PAY_OPTS.get(art["payment"], art["payment"])
-        item = art["item"]
-        size = art.get("size") or "–"
-        color = art.get("color") or "Standard"
-        buyer = order["buyer"]
-        qty = art["qty"]
-
-        root.setdefault(payment, {}) \
-            .setdefault(item, {}) \
-            .setdefault(size, {}) \
-            .setdefault(color, {}) \
-            .setdefault(buyer, 0)
-
-        root[payment][item][size][color][buyer] += qty
-
-    save_yaml(file_path, root)
+    ORDERS_DIR.mkdir(parents=True, exist_ok=True)
+    # Lock a separate, stable file across threads/processes; the orders file is replaced.
+    with (ORDERS_DIR / ".pending.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            root: dict[str, Any] = load_yaml(file_path)
+            for art in order["articles"]:
+                payment = PAY_OPTS.get(art["payment"], art["payment"])
+                item, size = art["item"], art.get("size") or "–"
+                color, buyer = art.get("color") or "Standard", order["buyer"]
+                buyers = root.setdefault(payment, {}).setdefault(item, {}).setdefault(size, {}).setdefault(color, {})
+                buyers[buyer] = buyers.get(buyer, 0) + art["qty"]
+            save_yaml(file_path, root)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 # ---------------------------------------------------------------------------#
@@ -190,80 +206,113 @@ def flatten_orders(data: dict[str, Any]) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------#
 #  Routes                                                                    #
 # ---------------------------------------------------------------------------#
-@app.route("/", methods=["GET", "POST"])
-def index() -> str:  # noqa: C901  (complexity OK für scope)
-    items = load_yaml(ITEMS_FILE)
-    cfg = load_yaml(CONFIG_FILE)
+def load_catalog() -> list[dict[str, Any]]:
+    """Committed, curated catalog; never replace the historical orders file."""
+    return json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+
+
+def validate_cart(raw: str, mode: str, catalog: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if mode not in {"self", "club"}:
+        raise ValueError("Bitte eine Bestellart wählen.")
+    try:
+        submitted = json.loads(raw)
+    except (TypeError, ValueError):
+        raise ValueError("Bitte den Warenkorb neu zusammenstellen.") from None
+    if not isinstance(submitted, list) or not submitted or len(submitted) > MAX_CART_LINES:
+        raise ValueError("Bitte mindestens einen Artikel auswählen.")
+    by_sku = {p["sku"]: p for p in catalog}
+    articles: dict[tuple[str, str], dict[str, Any]] = {}
+    total = 0
+    for line in submitted:
+        if not isinstance(line, dict) or set(line) != {"sku", "size", "qty"}:
+            raise ValueError("Ungültige Artikelangaben.")
+        sku, size, qty = line["sku"], line["size"], line["qty"]
+        if not isinstance(sku, str) or not isinstance(size, str) or type(qty) is not int:
+            raise ValueError("Ungültige Artikelangaben.")
+        product = by_sku.get(sku)
+        if not product or size not in product["sizes"] or not 1 <= qty <= MAX_QUANTITY:
+            raise ValueError("Bitte Artikel, Größe und Menge prüfen.")
+        if mode == "club" and (sku != NEW_MEMBER_SKU or not product["new_member"]):
+            raise ValueError("Für Neumitglieder ist ausschließlich die PANAMA+ vorgesehen.")
+        total += qty
+        if total > MAX_QUANTITY:
+            raise ValueError("Je Bestellung sind maximal 50 Teile möglich.")
+        key = (sku, size)
+        if key not in articles:
+            articles[key] = {
+                "sku": sku,
+                "item": f'{product["name"]} ({sku})',
+                "qty": 0,
+                "color": f'{product["color"]} ({product["color_code"]})',
+                "size": size,
+                "payment": mode,
+            }
+        articles[key]["qty"] += qty
+    if mode == "club" and (total != 1 or len(articles) != 1):
+        raise ValueError("Neumitglieder können genau eine PANAMA+ bestellen.")
+    return list(articles.values())
+
+
+def render_shop(catalog, cfg, *, error=None, status=200, mode="self", buyer="", cart=None):
     rcfg = cfg.get("recaptcha", {})
-
-    captcha_on = rcfg.get("enabled", True) and bool(
-        os.environ.get("RECAPTCHA_SITE_KEY") or rcfg.get("site_key"),
-    )
-
-    if request.method == "POST":
-        if not recaptcha_ok(request.form.get("g-recaptcha-response"), request.remote_addr):
-            flash("CAPTCHA fehlgeschlagen – bitte erneut versuchen.", "danger")
-            return redirect(request.url)
-
-        order: dict[str, Any] = {
-            "id": str(uuid.uuid4()),
-            "timestamp": (
-                datetime.datetime.now(datetime.timezone.utc)
-                .isoformat(timespec="seconds")
-                .replace("+00:00", "Z")
-            ),
-            "buyer": request.form["name"],
-            "articles": [],
-        }
-
-        # Standardartikel
-        for item_name in items.keys():
-            qty = int(request.form.get(f"qty_{item_name}", "0"))
-            if qty:
-                order["articles"].append(
-                    {
-                        "item": item_name,
-                        "qty": qty,
-                        "color": request.form.get(f"color_{item_name}") or "Standard",
-                        "size": request.form.get(f"size_{item_name}") or "–",
-                        "payment": request.form.get(f"pay_{item_name}", "self"),
-                    },
-                )
-
-        # Individuelle Artikel
-        idx = 0
-        while f"c_item_{idx}" in request.form:
-            order["articles"].append(
-                {
-                    "item": request.form[f"c_item_{idx}"],
-                    "qty": int(request.form[f"c_qty_{idx}"]),
-                    "color": request.form[f"c_color_{idx}"],
-                    "size": request.form[f"c_size_{idx}"],
-                    "payment": request.form[f"c_pay_{idx}"],
-                    "custom": True,
-                },
-            )
-            idx += 1
-
-        if not order["articles"]:
-            flash("Bitte mindestens einen Artikel auswählen.", "warning")
-            return redirect(request.url)
-
-        aggregate_order(order)
-        send_mail("Neue Vereinsbestellung", yaml.safe_dump(order, allow_unicode=True))
-        send_pushover(order["buyer"])
-        flash("Danke – deine Bestellung wurde aufgenommen!", "success")
-        return redirect(request.url)
-
     site_key = os.environ.get("RECAPTCHA_SITE_KEY") or rcfg.get("site_key", "")
-    return render_template(
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    response = make_response(render_template(
         "index.html",
-        items=items,
-        SIZES=SIZES,
-        PAY_OPTS=PAY_OPTS,
-        captcha_on=captcha_on,
+        products=catalog,
+        new_member_sku=NEW_MEMBER_SKU,
+        captcha_on=rcfg.get("enabled", True) and bool(site_key),
         site_key=site_key,
-    )
+        csrf_token=session["csrf_token"],
+        initial_mode=mode,
+        initial_buyer=buyer,
+        initial_cart=cart or [],
+        error=error,
+        max_quantity=MAX_QUANTITY,
+    ), status)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    catalog = load_catalog()
+    cfg = load_yaml(CONFIG_FILE)
+    if request.method == "GET":
+        return render_shop(catalog, cfg)
+
+    token = request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+    if not expected or not token or not hmac.compare_digest(expected.encode(), token.encode()):
+        return render_shop(catalog, cfg, error="Die Sitzung ist abgelaufen. Bitte erneut versuchen.", status=400)
+
+    mode = request.form.get("order_type", "")
+    buyer = request.form.get("name", "").strip()
+    try:
+        articles = validate_cart(request.form.get("cart", ""), mode, catalog)
+    except ValueError as exc:
+        return render_shop(catalog, cfg, error=str(exc), status=400, mode=mode if mode == "club" else "self")
+    cart = [{k: line[k] for k in ("sku", "size", "qty")} for line in articles]
+    if not buyer or len(buyer) > 100 or any(ord(char) < 32 for char in buyer):
+        return render_shop(catalog, cfg, error="Bitte einen gültigen Namen eingeben.", status=400,
+                           mode=mode, cart=cart)
+    if not recaptcha_ok(request.form.get("g-recaptcha-response"), request.remote_addr):
+        return render_shop(catalog, cfg, error="CAPTCHA fehlgeschlagen – bitte erneut versuchen.",
+                           status=400, mode=mode, buyer=buyer, cart=cart)
+
+    order = {
+        "id": str(uuid.uuid4()),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "buyer": buyer,
+        "articles": articles,
+    }
+    aggregate_order(order)
+    send_mail("Neue Vereinsbestellung", yaml.safe_dump(order, allow_unicode=True))
+    send_pushover(order["buyer"])
+    session.pop("csrf_token", None)
+    flash("Danke – deine Bestellung wurde aufgenommen!", "success")
+    return redirect(request.path)
 
 
 @app.route("/uebersicht", methods=["GET"])
@@ -271,7 +320,9 @@ def overview() -> str:
     """Zeigt eine Tabelle aller bislang aggregierten Bestellungen."""
     orders_yml: dict[str, Any] = load_yaml(ORDERS_DIR / "pending.yml")
     rows = flatten_orders(orders_yml)
-    return render_template("overview.html", rows=rows)
+    response = make_response(render_template("overview.html", rows=rows))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ---------------------------------------------------------------------------#

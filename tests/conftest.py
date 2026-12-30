@@ -37,7 +37,6 @@ def test_app(tmp_path, monkeypatch) -> Generator:
     monkeypatch.setattr(app_module, "CONFIG_DIR", config_dir)
     monkeypatch.setattr(app_module, "ORDERS_DIR", orders_dir)
     monkeypatch.setattr(app_module, "CONFIG_FILE", config_dir / "config.yml")
-    monkeypatch.setattr(app_module, "ITEMS_FILE", config_dir / "items.yml")
 
     # Neben­effekte ausschalten
     monkeypatch.setattr(app_module, "send_mail", lambda *_a, **_k: None)
